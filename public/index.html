@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Strava Coach</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f0f0f; color: #e8e8e8; min-height: 100vh; padding: 40px 24px; }
+    h1 { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.3px; margin-bottom: 4px; }
+    h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 16px; color: #ccc; }
+    p.sub { font-size: 0.85rem; color: #666; margin-bottom: 32px; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    .card { background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 10px; padding: 24px; margin-bottom: 20px; }
+    .btn { display: inline-block; padding: 12px 24px; background: #fc4c02; color: white; border: none; border-radius: 6px; font-size: 0.9rem; font-weight: 600; cursor: pointer; text-decoration: none; transition: background 0.2s; }
+    .btn:hover { background: #e04400; }
+    .btn:disabled { background: #555; cursor: not-allowed; }
+    .btn-secondary { background: #2a2a2a; color: #e8e8e8; }
+    .btn-secondary:hover { background: #333; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .load-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 24px; }
+    .stat { background: #111; border: 1px solid #222; border-radius: 8px; padding: 16px; }
+    .stat .label { font-size: 0.72rem; color: #666; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+    .stat .value { font-size: 1.4rem; font-weight: 700; color: #fc4c02; }
+    .stat .unit { font-size: 0.75rem; color: #555; margin-left: 3px; }
+    .stat.positive .value { color: #5a9a5a; }
+    .stat.negative .value { color: #9a5a5a; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th { text-align: left; padding: 8px 10px; color: #555; font-weight: 500; border-bottom: 1px solid #222; white-space: nowrap; }
+    td { padding: 9px 10px; border-bottom: 1px solid #1e1e1e; color: #ccc; vertical-align: top; }
+    .run-row { cursor: pointer; }
+    .run-row:hover td { background: #1f1f1f; }
+    .lap-row td { padding: 0; border-bottom: 1px solid #1e1e1e; }
+    .lap-inner { display: none; padding: 12px 16px 16px; background: #111; }
+    .lap-inner.open { display: block; }
+    .lap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 12px; }
+    .lap-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    .lap-table th { color: #444; padding: 5px 8px; border-bottom: 1px solid #222; font-weight: 500; text-align: left; }
+    .lap-table td { padding: 5px 8px; border-bottom: 1px solid #1a1a1a; color: #999; }
+    .lap-table tr:last-child td { border-bottom: none; }
+    .pace-cell { display: flex; align-items: center; gap: 6px; }
+    .mini-bar { height: 6px; border-radius: 2px; min-width: 2px; }
+    .pace-bar { background: #fc4c02; opacity: 0.8; }
+    .hr-bar { background: #4a7acc; opacity: 0.8; }
+    .badge { display: inline-block; font-size: 0.68rem; padding: 2px 7px; border-radius: 20px; background: #222; color: #777; margin-left: 6px; }
+    .badge.long_run { background: #1a2a1a; color: #5a9a5a; }
+    .badge.workout { background: #2a1a1a; color: #9a5a5a; }
+    .badge.race { background: #2a2a0a; color: #9a9a2a; }
+    .pacing-tag { display: inline-block; font-size: 0.68rem; padding: 2px 7px; border-radius: 20px; margin-left: 6px; }
+    .negative_split { background: #1a2a1a; color: #5a9a5a; }
+    .positive_split { background: #2a1a1a; color: #9a5a5a; }
+    .even_split { background: #1a1a2a; color: #5a7a9a; }
+    .expand-icon { display: inline-block; width: 14px; color: #555; font-style: normal; }
+    #loading { text-align:center; padding: 80px 20px; color: #666; }
+    #error-msg { text-align:center; padding: 80px 20px; color: #9a5a5a; display:none; }
+    #data-section { display: none; }
+    #summary-modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:1000; align-items:center; justify-content:center; }
+    #summary-modal.open { display:flex; }
+    .modal-inner { background:#1a1a1a; border:1px solid #333; border-radius:10px; padding:24px; width:90%; max-width:820px; max-height:85vh; display:flex; flex-direction:column; gap:16px; }
+    .modal-inner textarea { flex:1; min-height:400px; background:#111; border:1px solid #333; border-radius:6px; padding:12px; color:#ccc; font-family:monospace; font-size:0.75rem; resize:none; }
+    #copy-confirm { color:#5a9a5a; font-size:0.85rem; display:none; }
+    .analysis-box { background: #0d0d0d; border: 1px solid #222; border-radius: 6px; padding: 12px; font-size: 0.8rem; color: #888; }
+    .analysis-box strong { color: #ccc; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div id="loading">Loading your training data...</div>
+  <div id="error-msg"></div>
+  <div id="data-section">
+    <h1>Training Overview</h1>
+    <p class="sub">Last 6 weeks</p>
+    <div id="trend-stats" class="stat-grid"></div>
+    <div id="load-stats" class="load-grid"></div>
+    <div class="card">
+      <h2>Weekly Breakdown</h2>
+      <table>
+        <thead><tr><th>Week of</th><th>Runs</th><th>Distance</th><th>Avg pace</th><th>Avg HR</th><th>Longest run</th><th>Elevation</th><th>Duration</th></tr></thead>
+        <tbody id="weekly-body"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>All Runs <span style="font-size:0.75rem;color:#555;font-weight:400;margin-left:8px;">Click any run to see lap breakdown</span></h2>
+      <table>
+        <thead><tr><th></th><th>Date</th><th>Name</th><th>Distance</th><th>Pace</th><th>Avg HR</th><th>Max HR</th><th>Cadence</th><th>Elev</th><th>Dur</th><th>Pacing</th></tr></thead>
+        <tbody id="runs-body"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:16px;">
+      <button class="btn" id="summary-btn" onclick="getSummary()">Get Training Summary</button>
+    </div>
+  </div>
+</div>
+
+<div id="summary-modal">
+  <div class="modal-inner">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 style="margin:0;">Training Summary</h2>
+      <button class="btn btn-secondary" onclick="closeModal()" style="padding:8px 16px;">Close</button>
+    </div>
+    <p style="font-size:0.82rem;color:#666;">Copy and paste into Claude to generate your training plan.</p>
+    <textarea id="summary-output" readonly></textarea>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <button class="btn" onclick="copyText()">Copy to Clipboard</button>
+      <span id="copy-confirm">Copied!</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  let allRuns = [];
+
+  async function init() {
+    try {
+      const res = await fetch('/api/activities');
+      if (!res.ok) {
+        const err = await res.json();
+        showError(err.error || 'Failed to load. Check STRAVA_ACCESS_TOKEN in .env');
+        return;
+      }
+      const data = await res.json();
+      allRuns = data.runs;
+      renderTrend(data.summary.trend);
+      renderLoad(data.summary.trend);
+      renderWeekly(data.summary.weeks);
+      renderRuns(data.runs);
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('data-section').style.display = 'block';
+    } catch(e) {
+      showError('Could not connect to server. Is npm start running?');
+    }
+  }
+
+  function showError(msg) {
+    document.getElementById('loading').style.display = 'none';
+    const el = document.getElementById('error-msg');
+    el.textContent = msg; el.style.display = 'block';
+  }
+
+  function renderTrend(trend) {
+    const stats = [
+      { label: 'Avg weekly km', value: trend.avgWeeklyKm, unit: 'km' },
+      { label: 'Peak week', value: trend.peakWeekKm, unit: 'km' },
+      { label: 'Avg long run', value: trend.avgLongRunKm, unit: 'km' },
+      { label: 'Total runs', value: trend.totalRuns, unit: 'runs' },
+      { label: 'Runs / week', value: trend.avgRunsPerWeek, unit: '/wk' },
+      trend.avgHR ? { label: 'Avg HR', value: trend.avgHR, unit: 'bpm' } : null,
+    ].filter(Boolean);
+    document.getElementById('trend-stats').innerHTML = stats.map(s =>
+      `<div class="stat"><div class="label">${s.label}</div><div class="value">${s.value}<span class="unit">${s.unit}</span></div></div>`
+    ).join('');
+  }
+
+  function renderLoad(trend) {
+    if (!trend.currentCTL && !trend.currentATL) return;
+    const tsb = trend.tsb || 0;
+    const cls = tsb > 5 ? 'positive' : tsb < -10 ? 'negative' : '';
+    const label = tsb > 5 ? 'Fresh' : tsb < -10 ? 'Fatigued' : 'Neutral';
+    document.getElementById('load-stats').innerHTML = `
+      <div class="stat"><div class="label">Fitness (CTL)</div><div class="value">${trend.currentCTL}<span class="unit">pts</span></div></div>
+      <div class="stat"><div class="label">Fatigue (ATL)</div><div class="value">${trend.currentATL}<span class="unit">pts</span></div></div>
+      <div class="stat ${cls}"><div class="label">Form (TSB)</div><div class="value">${tsb>0?'+':''}${tsb}<span class="unit">${label}</span></div></div>`;
+  }
+
+  function renderWeekly(weeks) {
+    document.getElementById('weekly-body').innerHTML = [...weeks].reverse().map(w => `
+      <tr>
+        <td>${w.weekStart}</td><td>${w.runCount}</td>
+        <td><strong>${w.totalDistanceKm} km</strong></td>
+        <td>${w.avgPace ? w.avgPace+' /km' : '-'}</td>
+        <td>${w.avgHR ? w.avgHR+' bpm' : '-'}</td>
+        <td>${w.longestRunKm} km</td>
+        <td>${Math.round(w.totalElevationM)} m</td>
+        <td>${Math.round(w.totalDurationMin)} min</td>
+      </tr>`).join('');
+  }
+
+  function renderRuns(runs) {
+    const sorted = [...runs].sort((a,b) => new Date(b.date)-new Date(a.date));
+    let html = '';
+    sorted.forEach((r, idx) => {
+      const label = r.workoutLabel || 'moderate';
+      const hasLaps = r.laps && r.laps.length > 1;
+      const expandId = `lap-${idx}`;
+
+      // Compute pacing style from laps if available
+      const pacing = r.laps && r.laps.length >= 3 ? computePacingStyle(r.laps) : null;
+      const pacingTag = pacing ? `<span class="pacing-tag ${pacing.style}">${pacing.label}</span>` : '';
+
+      html += `<tr class="run-row" onclick="toggleLaps('${expandId}', this)">
+        <td><i class="expand-icon" id="icon-${expandId}">${hasLaps ? '▶' : ''}</i></td>
+        <td>${r.date}</td>
+        <td>${r.name}<span class="badge ${label}">${label.replace('_',' ')}</span></td>
+        <td>${r.distanceKm} km</td>
+        <td>${r.avgPace || '-'}</td>
+        <td>${r.avgHR ? r.avgHR+' bpm' : '-'}</td>
+        <td>${r.maxHR ? r.maxHR+' bpm' : '-'}</td>
+        <td>${r.avgCadenceSpm ? r.avgCadenceSpm+' spm' : '-'}</td>
+        <td>${r.elevationGainM} m</td>
+        <td>${r.durationMin} min</td>
+        <td>${pacingTag}</td>
+      </tr>`;
+
+      // Lap detail row
+      html += `<tr class="lap-row"><td colspan="11">
+        <div class="lap-inner" id="${expandId}">
+          ${hasLaps ? renderLapDetail(r) : '<p style="color:#555;font-size:0.8rem;">No lap data available</p>'}
+        </div>
+      </td></tr>`;
+    });
+    document.getElementById('runs-body').innerHTML = html;
+  }
+
+  function renderLapDetail(run) {
+    const laps = run.laps;
+    const paces = laps.map(l => paceToSec(l.avgPace)).filter(p => p > 0);
+    const hrs = laps.map(l => l.avgHR || 0);
+    const maxPace = Math.max(...paces);
+    const minPace = Math.min(...paces);
+    const maxHR = Math.max(...hrs);
+    const minHR = Math.min(...hrs.filter(h => h > 0));
+
+    let lapRows = laps.map((l, i) => {
+      const paceSec = paceToSec(l.avgPace);
+      const paceBarWidth = paceSec > 0 ? Math.round(((paceSec - minPace) / (maxPace - minPace + 1)) * 60 + 20) : 0;
+      const hrBarWidth = l.avgHR ? Math.round(((l.avgHR - minHR) / (maxHR - minHR + 1)) * 60 + 20) : 0;
+      const isFirst = i < Math.floor(laps.length / 2);
+      const halfLabel = i === 0 ? '<span style="color:#555;font-size:0.7rem;">1H</span>' : i === Math.floor(laps.length/2) ? '<span style="color:#555;font-size:0.7rem;">2H</span>' : '';
+      return `<tr>
+        <td>${l.lapIndex} ${halfLabel}</td>
+        <td>${l.distanceKm} km</td>
+        <td><div class="pace-cell">${l.avgPace || '-'}<div class="mini-bar pace-bar" style="width:${paceBarWidth}px"></div></div></td>
+        <td><div class="pace-cell">${l.avgHR ? l.avgHR+' bpm' : '-'}${l.avgHR ? `<div class="mini-bar hr-bar" style="width:${hrBarWidth}px"></div>` : ''}</div></td>
+        <td>${l.avgCadenceSpm ? l.avgCadenceSpm+' spm' : '-'}</td>
+        <td>${l.elevationGain ? '+'+l.elevationGain+'m' : '-'}</td>
+      </tr>`;
+    }).join('');
+
+    // Pacing analysis summary
+    const pacing = computePacingStyle(laps);
+    let analysisHtml = '';
+    if (pacing) {
+      const driftSign = pacing.paceDeltaSec > 0 ? '+' : '';
+      const hrSign = pacing.hrDelta > 0 ? '+' : '';
+      analysisHtml = `
+        <div class="analysis-box" style="margin-bottom:12px;">
+          <strong>Pacing: ${pacing.label}</strong> &nbsp;|&nbsp;
+          First half avg: <strong>${pacing.firstHalfAvgPace}</strong> &nbsp;|&nbsp;
+          Second half avg: <strong>${pacing.secondHalfAvgPace}</strong> &nbsp;|&nbsp;
+          Pace drift: <strong>${driftSign}${pacing.paceDeltaSec}s/km</strong>
+          ${pacing.hrDelta !== null ? `&nbsp;|&nbsp; HR drift: <strong>${hrSign}${pacing.hrDelta} bpm</strong>` : ''}
+          &nbsp;|&nbsp; Pace range: <strong>${pacing.paceRangeSec}s/km</strong>
+        </div>`;
+    }
+
+    return `${analysisHtml}
+      <table class="lap-table">
+        <thead><tr><th>Lap</th><th>Dist</th><th>Pace</th><th>Avg HR</th><th>Cadence</th><th>Elev</th></tr></thead>
+        <tbody>${lapRows}</tbody>
+      </table>`;
+  }
+
+  function computePacingStyle(laps) {
+    const paces = laps.map(l => paceToSec(l.avgPace)).filter(p => p > 0);
+    const hrs = laps.map(l => l.avgHR).filter(h => h);
+    if (paces.length < 3) return null;
+
+    const half = Math.floor(paces.length / 2);
+    const firstHalfAvg = paces.slice(0, half).reduce((a,b)=>a+b,0) / half;
+    const secondHalfAvg = paces.slice(half).reduce((a,b)=>a+b,0) / (paces.length - half);
+    const delta = Math.round(secondHalfAvg - firstHalfAvg);
+
+    const firstHR = hrs.slice(0, Math.floor(hrs.length/2));
+    const secondHR = hrs.slice(Math.floor(hrs.length/2));
+    const hrDelta = firstHR.length && secondHR.length
+      ? Math.round(secondHR.reduce((a,b)=>a+b,0)/secondHR.length - firstHR.reduce((a,b)=>a+b,0)/firstHR.length)
+      : null;
+
+    const minPace = Math.min(...paces), maxPace = Math.max(...paces);
+
+    let style, label;
+    if (delta < -10) { style = 'negative_split'; label = 'Negative split'; }
+    else if (delta > 20) { style = 'positive_split'; label = 'Positive split'; }
+    else { style = 'even_split'; label = 'Even split'; }
+
+    return {
+      style, label,
+      firstHalfAvgPace: secToPace(firstHalfAvg),
+      secondHalfAvgPace: secToPace(secondHalfAvg),
+      paceDeltaSec: delta,
+      hrDelta,
+      paceRangeSec: Math.round(maxPace - minPace),
+    };
+  }
+
+  function toggleLaps(id, row) {
+    const el = document.getElementById(id);
+    const icon = document.getElementById('icon-' + id);
+    const isOpen = el.classList.contains('open');
+    el.classList.toggle('open', !isOpen);
+    if (icon && icon.textContent.trim()) icon.textContent = isOpen ? '▶' : '▼';
+  }
+
+  function paceToSec(p) {
+    if (!p) return 0;
+    const parts = p.split(':');
+    return parseInt(parts[0]) * 60 + parseInt(parts[1] || 0);
+  }
+
+  function secToPace(s) {
+    if (!s) return '-';
+    const m = Math.floor(s/60), sec = Math.round(s%60);
+    return `${m}:${sec.toString().padStart(2,'0')}`;
+  }
+
+  async function getSummary() {
+    const btn = document.getElementById('summary-btn');
+    btn.disabled = true; btn.textContent = 'Loading...';
+    try {
+      const res = await fetch('/api/summary');
+      const data = await res.json();
+      document.getElementById('summary-output').value = JSON.stringify(data, null, 2);
+      document.getElementById('summary-modal').classList.add('open');
+      document.getElementById('summary-output').select();
+    } catch(e) { alert('Failed: ' + e.message); }
+    finally { btn.disabled = false; btn.textContent = 'Get Training Summary'; }
+  }
+
+  function copyText() {
+    const ta = document.getElementById('summary-output');
+    ta.select(); document.execCommand('copy');
+    const conf = document.getElementById('copy-confirm');
+    conf.style.display = 'inline';
+    setTimeout(() => conf.style.display = 'none', 2000);
+  }
+
+  function closeModal() {
+    document.getElementById('summary-modal').classList.remove('open');
+  }
+
+  init();
+</script>
+</body>
+</html>
